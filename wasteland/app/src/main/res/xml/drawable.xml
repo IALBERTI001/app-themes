@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <version>1</version>
+    <category title="Terminal" />
+    <item drawable="ic_phone" />
+    <item drawable="ic_messages" />
+    <item drawable="ic_camera" />
+    <item drawable="ic_browser" />
+    <item drawable="ic_maps" />
+    <item drawable="ic_music" />
+    <item drawable="ic_settings" />
+    <item drawable="ic_mail" />
+    <item drawable="ic_gallery" />
+    <item drawable="ic_clock" />
+    <item drawable="ic_calendar" />
+    <item drawable="ic_driver" />
+    <item drawable="ic_video" />
+    <item drawable="ic_games" />
+    <item drawable="ic_stocks" />
+    <item drawable="ic_notes" />
+    <item drawable="ic_contacts" />
+    <item drawable="ic_calculator" />
+    <item drawable="ic_files" />
+</resources>
