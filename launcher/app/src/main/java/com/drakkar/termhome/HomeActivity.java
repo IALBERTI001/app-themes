@@ -104,6 +104,8 @@ public class HomeActivity extends Activity {
     LinearLayout subRow;
     TextView clockBig, dateLine, greet, gauges, sysText;
     GridLayout favGrid;
+    ScrollView favScroll;
+    int favW = -1;
 
     ColorMatrixColorFilter iconTint;
 
@@ -181,6 +183,10 @@ public class HomeActivity extends Activity {
     // helpers
     int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
+    // Phones and other narrow screens (portrait phone is about 360-420dp wide).
+    boolean narrow() {
+        return getResources().getConfiguration().screenWidthDp < 600;
+    }
     boolean wide() {
         return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
     }
@@ -210,15 +216,19 @@ public class HomeActivity extends Activity {
     }
 
     TextView seg(LinearLayout parent) {
-        TextView t = label("", 20, PH);
+        boolean n = narrow();
+        TextView t = label("", n ? 16 : 20, PH);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
-        t.setPadding(dp(6), dp(4), dp(6), dp(4));
+        t.setPadding(dp(n ? 2 : 6), dp(4), dp(n ? 2 : 6), dp(4));
         GradientDrawable g = new GradientDrawable();
         g.setColor(BAR); g.setStroke(dp(1), PH);
         t.setBackground(g);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-        lp.setMargins(dp(3), 0, dp(3), 0);
+        // On a narrow screen the box has a fixed height and the text shrinks
+        // to fit its width, so nothing is cut off.
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, n ? dp(32) : -2, 1f);
+        if (n) t.setAutoSizeTextTypeUniformWithConfiguration(9, 16, 1, TypedValue.COMPLEX_UNIT_SP);
+        lp.setMargins(dp(n ? 2 : 3), 0, dp(n ? 2 : 3), 0);
         parent.addView(t, lp);
         return t;
     }
@@ -367,10 +377,16 @@ public class HomeActivity extends Activity {
         right.setPadding(dp(8), dp(8), dp(8), dp(8));
         right.addView(label("PINNED", 26, DIM));
         favGrid = new GridLayout(this);
-        favGrid.setColumnCount(wide() ? 3 : 4);
-        ScrollView fs = new ScrollView(this);
-        fs.addView(favGrid);
-        right.addView(fs, new LinearLayout.LayoutParams(-1, 0, 1f));
+        favGrid.setColumnCount(3);
+        favScroll = new ScrollView(this);
+        favScroll.addView(favGrid);
+        favW = -1;
+        // Columns depend on the real width of the panel, which is only known
+        // after layout. Refill the grid whenever that width changes.
+        favScroll.addOnLayoutChangeListener((vv, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != favW) { favW = r - l; vv.post(this::fillFavs); }
+        });
+        right.addView(favScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         if (wide()) {
             v.addView(left, new LinearLayout.LayoutParams(0, -1, 1.1f));
@@ -398,8 +414,22 @@ public class HomeActivity extends Activity {
                 + "RAM FREE " + gauge(ram) + " " + ram + "%\n"
                 + "STORAGE  " + gauge(disk) + " " + disk + "% FREE");
 
+        fillFavs();
+    }
+
+    void fillFavs() {
+        if (favGrid == null) return;
         favGrid.removeAllViews();
-        int cell = wide() ? 110 : 120;
+        float dens = getResources().getDisplayMetrics().density;
+        int gap = dp(5);
+        int avail = favScroll != null ? favScroll.getWidth() : 0;
+        if (avail <= 0) avail = getResources().getDisplayMetrics().widthPixels / (wide() ? 2 : 1) - dp(16);
+        // About 104dp per tile: 3 columns on a phone, more on a tablet.
+        int cols = Math.max(3, Math.min(6, avail / dp(104)));
+        int cell = Math.max(dp(60), avail / cols - 2 * gap);
+        int cellDp = (int) (cell / dens);
+        int iconDp = Math.max(32, Math.min(56, cellDp - 48));
+        favGrid.setColumnCount(cols);
         int count = 0;
         for (App a : apps) {
             if (!favs.contains(a.pkg)) continue;
@@ -407,23 +437,25 @@ public class HomeActivity extends Activity {
             LinearLayout tile = new LinearLayout(this);
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER);
-            tile.setPadding(dp(6), dp(8), dp(6), dp(8));
+            tile.setPadding(dp(4), dp(6), dp(4), dp(6));
             tile.setBackground(box(BG, DIM));
-            tile.addView(icon(a.icon, 56));
-            TextView name = label(a.label, 18, PH);
+            tile.addView(icon(a.icon, iconDp));
+            TextView name = label(a.label, cellDp < 96 ? 16 : 18, PH);
             name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             name.setGravity(Gravity.CENTER);
-            tile.addView(name);
+            tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
             tile.setOnClickListener(x -> launch(a));
             tile.setOnLongClickListener(x -> { toggleFav(a); return true; });
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = dp(cell); lp.height = dp(cell);
-            lp.setMargins(dp(5), dp(5), dp(5), dp(5));
+            lp.width = cell; lp.height = cell;
+            lp.setMargins(gap, gap, gap, gap);
             favGrid.addView(tile, lp);
         }
         if (count == 0 && !apps.isEmpty()) {
             TextView hint = label("No pinned apps yet.\nGo to APPS and tap PIN\non the apps you use most.", 22, DIM);
-            favGrid.addView(hint);
+            GridLayout.LayoutParams hl = new GridLayout.LayoutParams(GridLayout.spec(0), GridLayout.spec(0, cols));
+            favGrid.addView(hint, hl);
         }
     }
 
@@ -856,7 +888,7 @@ public class HomeActivity extends Activity {
             segBat.setTextColor(bat >= 0 && bat <= 15 ? RED : bat >= 0 && bat <= 30 ? AMBER : PH);
             ActivityManager.MemoryInfo mi = memInfo();
             int ram = (int) (mi.availMem * 100 / Math.max(1, mi.totalMem));
-            segRam.setText("RAM " + ram + "% FREE" + (mi.lowMemory ? " CHECK" : ""));
+            segRam.setText("RAM " + ram + "%" + (narrow() ? "" : " FREE") + (mi.lowMemory ? " CHECK" : ""));
             segRam.setTextColor(mi.lowMemory || ram < 10 ? RED : ram < 20 ? AMBER : PH);
             int net = netLevel();
             String nt = netType();
