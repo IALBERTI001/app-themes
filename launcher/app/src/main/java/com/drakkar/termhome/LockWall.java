@@ -58,7 +58,10 @@ class LockWall {
         final Context app = c.getApplicationContext();
         if (screenOff == null) {
             screenOff = new BroadcastReceiver() {
-                @Override public void onReceive(Context x, Intent i) { sync(app, prefs, false); }
+                @Override public void onReceive(Context x, Intent i) {
+                    sync(app, prefs, false);
+                    if (LockActivity.enabled(prefs)) LockActivity.show(app);
+                }
             };
             try { app.registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF)); } catch (Exception e) { screenOff = null; }
         }
