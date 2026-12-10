@@ -675,10 +675,20 @@ public class HomeActivity extends Activity {
                 {"ALL SETTINGS", Settings.ACTION_SETTINGS},
                 {"HOME APP", Settings.ACTION_HOME_SETTINGS},
                 {"CHECK UPDATE", "update"},
+                {"LOCK COVER", "lockcover"},
         };
         for (String[] it : items) {
-            TextView btn = button(it[0], x -> {
+            String text = "lockcover".equals(it[1]) ? (LockActivity.enabled(prefs) ? "LOCK COVER: ON" : "LOCK COVER: OFF") : it[0];
+            TextView btn = button(text, x -> {
                 if ("update".equals(it[1])) { Updater.check(this, prefs, true, updStatus); return; }
+                if ("lockcover".equals(it[1])) {
+                    boolean on = !LockActivity.enabled(prefs);
+                    prefs.edit().putBoolean("lock_overlay", on).apply();
+                    ((TextView) x).setText(on ? "LOCK COVER: ON" : "LOCK COVER: OFF");
+                    mode.setText(on ? "TERMINAL LOCK COVER ON  +++" : "LOCK COVER OFF");
+                    mode.setTextColor(on ? PH : AMBER);
+                    return;
+                }
                 try { startActivity(new Intent(it[1])); } catch (Exception e) { fail("NOT AVAILABLE"); }
             });
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f));
