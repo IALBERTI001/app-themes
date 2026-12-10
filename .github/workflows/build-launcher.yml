@@ -20,7 +20,9 @@ jobs:
       - run: cp app/build/outputs/apk/debug/app-debug.apk ../Terminal-Home.apk
       - uses: actions/upload-artifact@v4
         with: { name: Terminal-Home-APK, path: Terminal-Home.apk }
+      # Publish a release only from main. Branch / PR builds just upload the APK as an artifact.
       - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
         with:
           tag_name: home-${{ github.run_number }}
           name: Terminal Home build ${{ github.run_number }}

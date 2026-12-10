@@ -24,6 +24,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.BatteryManager;
@@ -118,6 +119,7 @@ public class HomeActivity extends Activity {
         buildUi();
         hideStatusBar();
         loadAppsAsync();
+        watchNetwork();
         tick();
         if (!prefs.getBoolean("wall_done", false)) applyWallpapers(true);
     }
@@ -127,6 +129,7 @@ public class HomeActivity extends Activity {
         super.onResume();
         hideStatusBar();
         loadAppsAsync();
+        tick();
     }
 
     @Override
@@ -685,6 +688,13 @@ public class HomeActivity extends Activity {
         return v;
     }
 
+    String netLine() {
+        int net = netLevel();
+        String nt = netType();
+        String t = nt.isEmpty() ? "" : nt + " ";
+        return net == 2 ? t + "ONLINE +++" : net == 1 ? t + "NO INTERNET ---" : "OFFLINE ---";
+    }
+
     void refreshSys() {
         if (sysText == null) return;
         ActivityManager.MemoryInfo mi = memInfo();
@@ -696,7 +706,7 @@ public class HomeActivity extends Activity {
                 + "BATTERY   " + bat + "%  " + (bat <= 15 ? "CHECK ---" : "OK +++") + "\n"
                 + "RAM FREE  " + mi.availMem / 1048576 + " / " + mi.totalMem / 1048576 + " MB  " + (mi.lowMemory ? "LOW ---" : "OK +++") + "\n"
                 + "STORAGE   " + free + " / " + tot + " GB FREE\n"
-                + "NETWORK   " + (online() ? "ONLINE +++" : "OFFLINE ---") + "\n"
+                + "NETWORK   " + netLine() + "\n"
                 + "APPS      " + apps.size() + "\n\n"
                 + "TIP: Settings > Display > Dark theme ON makes Android menus match.");
     }
@@ -752,12 +762,57 @@ public class HomeActivity extends Activity {
         } catch (Exception e) { return 0; }
     }
 
-    boolean online() {
+    // Network state, read live from Android.
+    // 2 = online (green), 1 = connected but no working internet (amber), 0 = offline (red).
+    // Needs ACCESS_NETWORK_STATE in the manifest; without it Android throws and we used to show OFFLINE.
+    int netLevel() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            Network n = cm.getActiveNetwork();
+            if (n == null) return 0;
+            NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+            if (nc == null || !nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return 0;
+            return nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ? 2 : 1;
+        } catch (Exception e) { return 0; }
+    }
+
+    String netType() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
-            return nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
-        } catch (Exception e) { return false; }
+            if (nc == null) return "";
+            if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "WIFI";
+            if (nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "CELL";
+            if (nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "ETH";
+            if (nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return "VPN";
+        } catch (Exception ignored) { }
+        return "";
+    }
+
+    boolean online() { return netLevel() == 2; }
+
+    // Refresh the status bar the moment Wi-Fi connects or drops, not only every 15 s.
+    ConnectivityManager.NetworkCallback netCb;
+
+    void watchNetwork() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            netCb = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) { ui.post(ticker); }
+                @Override public void onLost(Network n) { ui.post(ticker); }
+                @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities c) { ui.post(ticker); }
+            };
+            cm.registerDefaultNetworkCallback(netCb);
+        } catch (Exception e) { netCb = null; }
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            if (netCb != null) ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCb);
+        } catch (Exception ignored) { }
+        ui.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     void fail(String msg) {
@@ -778,9 +833,10 @@ public class HomeActivity extends Activity {
             int ram = (int) (mi.availMem * 100 / Math.max(1, mi.totalMem));
             segRam.setText("RAM " + ram + "% FREE" + (mi.lowMemory ? " CHECK" : ""));
             segRam.setTextColor(mi.lowMemory || ram < 10 ? RED : ram < 20 ? AMBER : PH);
-            boolean on = online();
-            segNet.setText(on ? "NET ONLINE" : "NET OFFLINE");
-            segNet.setTextColor(on ? PH : RED);
+            int net = netLevel();
+            String nt = netType();
+            segNet.setText(net == 2 ? "NET " + (nt.isEmpty() ? "ONLINE" : nt) : net == 1 ? "NET NO INTERNET" : "NET OFFLINE");
+            segNet.setTextColor(net == 2 ? PH : net == 1 ? AMBER : RED);
             segClock.setText(new SimpleDateFormat("h:mm a", Locale.US).format(new Date()));
             if (activeTab == T_HOME) refreshHome();
             if (activeTab == T_SYS) refreshSys();
