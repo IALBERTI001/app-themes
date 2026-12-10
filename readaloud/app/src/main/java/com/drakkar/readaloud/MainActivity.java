@@ -82,6 +82,8 @@ public class MainActivity extends Activity {
     // READ
     ListView paraList; ParaAdapter paraAdapter; View readEmpty; TextView playBtn;
     long userScroll = 0; int shownCur = -1; String shownBook = null;
+    // What the lists show. Changed only together with notifyDataSetChanged, so lists never see data change under them.
+    Library.Text viewBook; int viewCur = 0;
     // BOOKS
     ListView bookList; BookAdapter bookAdapter; TextView bookInfo; TextView removeBtn, resyncBtn, listenBtn;
     final List<Library.Book> books = new ArrayList<>(); int bookSel = 0; boolean removeArmed = false;
@@ -354,7 +356,7 @@ public class MainActivity extends Activity {
         paraList = makeList();
         paraAdapter = new ParaAdapter();
         paraList.setAdapter(paraAdapter);
-        paraList.setOnItemClickListener((p, view, pos, id) -> { if (svc != null) { svc.jump(pos); userScroll = 0; seen = -1; } });
+        paraList.setOnItemClickListener((p, view, pos, id) -> { if (svc != null && svc.book == viewBook) { svc.jump(pos); userScroll = 0; seen = -1; } });
         paraList.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override public void onScrollStateChanged(AbsListView l, int s) { if (s == SCROLL_STATE_TOUCH_SCROLL) userScroll = System.currentTimeMillis(); }
             @Override public void onScroll(AbsListView l, int a, int b, int c) { }
@@ -408,14 +410,14 @@ public class MainActivity extends Activity {
     }
 
     class ParaAdapter extends BaseAdapter {
-        @Override public int getCount() { return svc == null || svc.book == null ? 0 : svc.book.paras.length; }
-        @Override public Object getItem(int p) { return svc.book.paras[p]; }
+        @Override public int getCount() { return viewBook == null ? 0 : viewBook.paras.length; }
+        @Override public Object getItem(int p) { return viewBook.paras[p]; }
         @Override public long getItemId(int p) { return p; }
         @Override public View getView(int p, View c, ViewGroup parent) {
-            Library.Text b = svc.book;
+            Library.Text b = viewBook;
             int size = prefs.getInt("size", 24);
             boolean head = b.head[p];
-            TextView t = row(c, b.paras[p], p == svc.cur, head ? size + 6 : size, head);
+            TextView t = row(c, b.paras[p], p == viewCur, head ? size + 6 : size, head);
             t.setPadding(dp(12), dp(head ? 16 : 6), dp(12), dp(6));
             t.setSingleLine(false);
             return t;
@@ -428,10 +430,12 @@ public class MainActivity extends Activity {
         paraList.setVisibility(has ? View.VISIBLE : View.GONE);
         playBtn.setText(svc != null && svc.playing ? "PAUSE" : "PLAY");
         playBtn.setBackground(svc != null && svc.playing ? box(BAR, PH) : box(BG, PH));
-        if (!has) { paraAdapter.notifyDataSetChanged(); return; }
+        if (!has) { viewBook = null; paraAdapter.notifyDataSetChanged(); return; }
         String id = svc.book.id;
-        boolean newBook = !id.equals(shownBook);
+        boolean newBook = !id.equals(shownBook) || viewBook != svc.book;
         if (newBook || svc.cur != shownCur) {
+            viewBook = svc.book;
+            viewCur = svc.cur;
             paraAdapter.notifyDataSetChanged();
             boolean follow = scroll || newBook || (System.currentTimeMillis() - userScroll > 6000);
             if (follow) {
@@ -659,7 +663,7 @@ public class MainActivity extends Activity {
         chapAdapter = new ChapAdapter();
         chapList.setAdapter(chapAdapter);
         chapList.setOnItemClickListener((p, view, pos, id) -> {
-            if (svc == null || svc.book == null) return;
+            if (svc == null || svc.book == null || svc.book != chapBook || pos >= chapBook.chapters.length) return;
             svc.jump(svc.book.chapters[pos]);
             userScroll = 0;
             showTab(T_READ);
@@ -668,22 +672,24 @@ public class MainActivity extends Activity {
     }
 
     class ChapAdapter extends BaseAdapter {
-        @Override public int getCount() { return svc == null || svc.book == null ? 0 : svc.book.chapters.length; }
+        @Override public int getCount() { return chapBook == null ? 0 : chapBook.chapters.length; }
         @Override public Object getItem(int p) { return p; }
         @Override public long getItemId(int p) { return p; }
         @Override public View getView(int p, View c, ViewGroup parent) {
-            Library.Text b = svc.book;
+            Library.Text b = chapBook;
             String title = b.paras[b.chapters[p]];
             if (title.length() > 70) title = title.substring(0, 70) + "...";
-            TextView t = row(c, String.format(Locale.US, "%02d  ", p + 1) + title.toUpperCase(Locale.US), p == b.chapterOf(svc.cur), 24, false);
+            TextView t = row(c, String.format(Locale.US, "%02d  ", p + 1) + title.toUpperCase(Locale.US), p == b.chapterOf(chapCur), 24, false);
             t.setSingleLine(true);
             return t;
         }
     }
 
     int shownChap = -2;
+    Library.Text chapBook; int chapCur = 0;
 
     void refreshChapters(boolean scroll) {
+        if (svc != null) { chapBook = svc.book; chapCur = svc.cur; }
         chapAdapter.notifyDataSetChanged();
         if (svc == null || svc.book == null) return;
         int c = svc.book.chapterOf(svc.cur);
