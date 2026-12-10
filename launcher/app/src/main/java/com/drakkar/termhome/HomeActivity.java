@@ -123,6 +123,8 @@ public class HomeActivity extends Activity {
         tick();
         Updater.pending(this, prefs); // clears a leftover APK after a successful update
         if (!prefs.getBoolean("wall_done", false)) applyWallpapers(true);
+        else LockWall.sync(this, prefs, false); // new lock art after an update, or wrong orientation
+        LockWall.watch(this, prefs);
     }
 
     @Override
@@ -158,6 +160,7 @@ public class HomeActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        LockWall.sync(this, prefs, false);
         int keep = activeTab;
         buildUi();
         refreshLists();
@@ -736,13 +739,11 @@ public class HomeActivity extends Activity {
                 Bitmap home = BitmapFactory.decodeResource(getResources(), R.drawable.wall_home, o);
                 wm.setBitmap(home, null, true, WallpaperManager.FLAG_SYSTEM);
                 home.recycle();
-                Bitmap lock = BitmapFactory.decodeResource(getResources(), R.drawable.wall_lock, o);
-                wm.setBitmap(lock, null, true, WallpaperManager.FLAG_LOCK);
-                lock.recycle();
             } catch (Exception e) { ok = false; }
             final boolean fOk = ok;
             ui.post(() -> {
                 if (fOk) { prefs.edit().putBoolean("wall_done", true).apply(); mode.setText("WALLPAPERS SET  +++"); }
+                LockWall.sync(this, prefs, true);
                 else fail("WALLPAPER FAILED - TRY SYS > APPLY");
             });
         }).start();
