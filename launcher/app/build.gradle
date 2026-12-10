@@ -7,8 +7,11 @@ android {
         applicationId 'com.drakkar.termhome'
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '1.1'
+        // Build number = GitHub run number, the same N as the release tag home-N.
+        // The self-updater compares the two, so never hard-code this again.
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
+        versionName "1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+
     }
     // Fixed signing key kept in the repo, so every new APK installs over the old one.
     // (CI runners used to make a fresh random key each build, which blocks updates.)
