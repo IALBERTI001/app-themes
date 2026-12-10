@@ -121,6 +121,7 @@ public class HomeActivity extends Activity {
         loadAppsAsync();
         watchNetwork();
         tick();
+        Updater.pending(this, prefs); // clears a leftover APK after a successful update
         if (!prefs.getBoolean("wall_done", false)) applyWallpapers(true);
     }
 
@@ -130,7 +131,17 @@ public class HomeActivity extends Activity {
         hideStatusBar();
         loadAppsAsync();
         tick();
+        Updater.resume(this, prefs, updStatus);
+        Updater.check(this, prefs, false, updStatus);
     }
+
+    // Self-update messages go to the mode line: dim = info, amber = update, red = failed.
+    final Updater.Status updStatus = (msg, level) -> ui.post(() -> {
+        if (mode == null) return;
+        mode.setText(msg);
+        mode.setTextColor(level == 2 ? RED : level == 1 ? AMBER : PH);
+        if (level == 0) ui.postDelayed(() -> mode.setTextColor(DIM), 4000);
+    });
 
     @Override
     protected void onNewIntent(Intent i) {
@@ -660,9 +671,11 @@ public class HomeActivity extends Activity {
                 {"STORAGE", Settings.ACTION_INTERNAL_STORAGE_SETTINGS},
                 {"ALL SETTINGS", Settings.ACTION_SETTINGS},
                 {"HOME APP", Settings.ACTION_HOME_SETTINGS},
+                {"CHECK UPDATE", "update"},
         };
         for (String[] it : items) {
             TextView btn = button(it[0], x -> {
+                if ("update".equals(it[1])) { Updater.check(this, prefs, true, updStatus); return; }
                 try { startActivity(new Intent(it[1])); } catch (Exception e) { fail("NOT AVAILABLE"); }
             });
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f));
@@ -707,7 +720,8 @@ public class HomeActivity extends Activity {
                 + "RAM FREE  " + mi.availMem / 1048576 + " / " + mi.totalMem / 1048576 + " MB  " + (mi.lowMemory ? "LOW ---" : "OK +++") + "\n"
                 + "STORAGE   " + free + " / " + tot + " GB FREE\n"
                 + "NETWORK   " + netLine() + "\n"
-                + "APPS      " + apps.size() + "\n\n"
+                + "APPS      " + apps.size() + "\n"
+                + "BUILD     " + Updater.installed(this) + "  (AUTO-UPDATES)\n\n"
                 + "TIP: Settings > Display > Dark theme ON makes Android menus match.");
     }
 
