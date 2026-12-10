@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+// CI passes -PbuildNum=<run number>. It becomes the version code, so the app can tell
+// when GitHub has a newer "readaloud-N" release.
+def buildNum = (project.findProperty('buildNum') ?: '1').toString().toInteger()
+
+android {
+    namespace 'com.drakkar.readaloud'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.drakkar.readaloud'
+        minSdk 26
+        targetSdk 34
+        versionCode buildNum
+        versionName "1.0." + buildNum
+    }
+    // Fixed signing key kept in the repo, so every new APK installs over the old one.
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        encoding 'UTF-8'
+    }
+}

@@ -1,0 +1,32 @@
+name: Build Read Aloud APK
+on:
+  push:
+    paths: ['readaloud/**', '.github/workflows/build-readaloud.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: readaloud }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      # The run number becomes the app's version code. The app compares it with the newest
+      # "readaloud-N" release on launch to offer updates.
+      - run: gradle assembleDebug --no-daemon -PbuildNum=${{ github.run_number }}
+      - run: cp app/build/outputs/apk/debug/app-debug.apk ../Read-Aloud.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Read-Aloud-APK, path: Read-Aloud.apk }
+      # Publish a release only from main. Branch / PR builds just upload the APK as an artifact.
+      - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: readaloud-${{ github.run_number }}
+          name: Read Aloud build ${{ github.run_number }}
+          files: Read-Aloud.apk
+          make_latest: false
