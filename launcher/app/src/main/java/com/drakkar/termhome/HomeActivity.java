@@ -743,8 +743,8 @@ public class HomeActivity extends Activity {
             final boolean fOk = ok;
             ui.post(() -> {
                 if (fOk) { prefs.edit().putBoolean("wall_done", true).apply(); mode.setText("WALLPAPERS SET  +++"); }
-                LockWall.sync(this, prefs, true);
                 else fail("WALLPAPER FAILED - TRY SYS > APPLY");
+                LockWall.sync(this, prefs, true);
             });
         }).start();
     }
