@@ -7,7 +7,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { part: [look] } }
+    strategy: { fail-fast: false, matrix: { part: [look, swipes, search, tablet], n: [1, 2] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -30,7 +30,7 @@ jobs:
           script: python3 .github/uitest/t.py ${{ matrix.part }}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'shots-${{ matrix.part }}', path: shots }
+        with: { name: 'shots-${{ matrix.part }}-${{ matrix.n }}', path: shots }
       - if: always()
         run: |
           pip install -q pillow

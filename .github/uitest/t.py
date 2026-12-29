@@ -114,6 +114,11 @@ def tablet():
     tapn(find('Settings',sw_=True)); time.sleep(2.5); check('tablet: opens Settings',fg(),'com.android.settings'); home(); left(); check('tablet: search empty',(ftext(),found()),('',total)); shot('tablet_apps')
     sh('wm size 800x1280'); time.sleep(6); home(); time.sleep(3); size(); print('tablet port',W,H); tabs_seq('tablet portrait')
 def look():
+    left(); check('first swipe after start',tab(),'APPS'); home()
+    # whole swipe squeezed into almost no time, like a phone that stutters
+    for w in ['APPS','GAMES','SYS']: sw(.75,.7,.25,.7,1); check('1 ms swipe -> '+w,tab(),w)
+    home(); y=int(H*.7)
+    sh(f'input motionevent DOWN {W*3//4} {y}; input motionevent MOVE {W//4} {y}; input motionevent UP {W//4} {y}'); time.sleep(1); check('one move swipe over the pinned area',tab(),'APPS'); home()
     left(); typ('sett'); shot('1_search')
     tapn(find('Settings',sw_=True)); time.sleep(2.5); home(); left(); check('search empty',ftext(),''); shot('2_after')
     home(); y=H//2; sh(f'input motionevent DOWN {W*3//4} {y}; input motionevent MOVE {W*6//10} {y}; input motionevent MOVE {W*4//10} {y}'); shot('3_mid'); sh(f'input motionevent UP {W*4//10} {y}'); time.sleep(1)
