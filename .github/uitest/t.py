@@ -59,6 +59,15 @@ def tabs_seq(tag):
     home(); check(tag+' start HOME',tab(),'HOME')
     for w in ['APPS','GAMES','SYS','SYS']: left(); check(tag+' swipe left -> '+w,tab(),w)
     for w in ['GAMES','APPS','HOME','HOME']: right(); check(tag+' swipe right -> '+w,tab(),w)
+def diag():
+    print('DIAG now',sh('date +%T').strip()); print('\n'.join('DIAG '+l[:170] for l in sh('logcat -d -b events').splitlines() if re.search(r'wm_(on_create|on_destroy|relaunch|on_resume|on_top_resumed_gained)|configuration_changed|wallpaper',l))[-6000:],flush=True)
+def cold():
+    # touch at once after the first start, and log what Android does to the screen
+    for i in range(12):
+        sh('input tap 100 200'); left(); t=tab(); print('DIAG cold',i,sh('date +%T').strip(),t,flush=True)
+        if t!='APPS': shot(f'1_cold{i}')
+        home()
+    diag()
 def setup():
     print(S.run(['adb','install','old.apk'],capture_output=True,text=True).stdout)
     r=S.run(['adb','install','-r','new.apk'],capture_output=True,text=True); check('new build installs over build 13',(r.stdout+r.stderr),lambda s:'Success' in s)
@@ -66,6 +75,7 @@ def setup():
     sh('cmd overlay enable com.android.internal.systemui.navbar.gestural'); time.sleep(4)
     sh('settings put system accelerometer_rotation 0; settings put secure show_ime_with_hard_keyboard 1; logcat -c')
     home(); time.sleep(8); size(); print('size',W,H,'home',fg()); shot('phone_home')
+    diag()
 def swipes():
     tabs_seq('phone')
     # scrolling and taps in APPS
