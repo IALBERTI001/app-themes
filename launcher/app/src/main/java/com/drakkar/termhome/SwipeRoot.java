@@ -72,6 +72,8 @@ class SwipeRoot extends LinearLayout {
         if (vt != null) vt.addMovement(e);
         boolean r = super.dispatchTouchEvent(e);
         int a = e.getActionMasked();
+        // A flick so fast that it is only noticed at the lift: the lift went to cancel the pressed view.
+        if (a == MotionEvent.ACTION_UP && dragging) release(e);
         if ((a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) && vt != null) { vt.recycle(); vt = null; }
         return r;
     }
@@ -91,7 +93,7 @@ class SwipeRoot extends LinearLayout {
         if (!watching) return false;
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_POINTER_DOWN) { watching = false; return false; } // two fingers
-        if (a != MotionEvent.ACTION_MOVE) return false;
+        if (a != MotionEvent.ACTION_MOVE && a != MotionEvent.ACTION_UP) return false;
         int i = e.findPointerIndex(pointer);
         if (i < 0) return false;
         float dx = e.getX(i) - downX, dy = e.getY(i) - downY;
@@ -112,7 +114,7 @@ class SwipeRoot extends LinearLayout {
                 if (dragging && e.getPointerId(e.getActionIndex()) == pointer) release(e);
                 break;
             case MotionEvent.ACTION_UP:
-                if (dragging) release(e);
+                if (detect(e)) release(e);
                 break;
             case MotionEvent.ACTION_CANCEL:
                 if (dragging) settle(0);
