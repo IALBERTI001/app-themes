@@ -20,6 +20,7 @@ import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -43,6 +44,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -65,6 +67,7 @@ import java.util.Set;
 
 /**
  * Terminal Home: a retro green terminal home screen for Android.
+ * Swipe left or right to move between tabs (see SwipeRoot).
  * Tabs: HOME (clock, gauges, pinned apps), APPS, GAMES (list + detail), SYS (status + quick settings).
  */
 public class HomeActivity extends Activity {
@@ -97,6 +100,8 @@ public class HomeActivity extends Activity {
     TextView[] subTabs = new TextView[3];
     TextView mode, segBat, segRam, segNet, segClock;
     FrameLayout body;
+    SwipeRoot root;
+    EditText search;
     View homeView, listView, sysView;
     ListView list;
     AppAdapter adapter;
@@ -132,6 +137,7 @@ public class HomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (clearPending) clearSearch();
         hideStatusBar();
         loadAppsAsync();
         tick();
@@ -146,6 +152,12 @@ public class HomeActivity extends Activity {
         mode.setTextColor(level == 2 ? RED : level == 1 ? AMBER : PH);
         if (level == 0) ui.postDelayed(() -> mode.setTextColor(DIM), 4000);
     });
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (clearPending) clearSearch();
+    }
 
     @Override
     protected void onNewIntent(Intent i) {
@@ -268,8 +280,9 @@ public class HomeActivity extends Activity {
     void buildUi() {
         FrameLayout frame = new FrameLayout(this);
 
-        LinearLayout root = new LinearLayout(this);
+        root = new SwipeRoot(this, pager);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setFocusableInTouchMode(true); // takes the focus when the search bar gives it up
         root.setBackgroundColor(PANEL);
         root.setPadding(dp(14), dp(12), dp(14), dp(8));
 
@@ -335,8 +348,25 @@ public class HomeActivity extends Activity {
         return t;
     }
 
+    // Swiping: one step left or right in the tab bar. It stops at HOME and SYS.
+    final SwipeRoot.Pager pager = new SwipeRoot.Pager() {
+        public View page() { return body; }
+        public boolean canGo(int dir) { int t = activeTab + dir; return t >= T_HOME && t <= T_SYS; }
+        public void go(int dir) { showTab(activeTab + dir); }
+        public boolean allowAt(int x, int y) {
+            // While he edits typed text, a sideways drag on the search bar moves the cursor.
+            if (search == null || !search.isShown() || !search.isFocused() || search.length() == 0) return true;
+            Rect r = new Rect();
+            int[] at = new int[2];
+            search.getLocationOnScreen(at);
+            r.set(at[0], at[1], at[0] + search.getWidth(), at[1] + search.getHeight());
+            return !r.contains(x, y);
+        }
+    };
+
     void showTab(int i) {
         activeTab = i;
+        if (i == T_HOME || i == T_SYS) hideKeyboard(); // no search bar on these tabs
         for (int k = 0; k < 4; k++) {
             boolean on = k == i;
             tabs[k].setBackground(on ? box(BG, PH) : null);
@@ -446,7 +476,7 @@ public class HomeActivity extends Activity {
             name.setGravity(Gravity.CENTER);
             tile.addView(name, new LinearLayout.LayoutParams(-1, -2));
             tile.setOnClickListener(x -> launch(a));
-            tile.setOnLongClickListener(x -> { toggleFav(a); return true; });
+            tile.setOnLongClickListener(x -> { root.ignoreGesture(); toggleFav(a); return true; });
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
             lp.width = cell; lp.height = cell;
             lp.setMargins(gap, gap, gap, gap);
@@ -485,7 +515,7 @@ public class HomeActivity extends Activity {
         }
         v.addView(subRow);
 
-        EditText search = new EditText(this);
+        search = new EditText(this);
         search.setHint("> SEARCH_");
         search.setHintTextColor(DIM);
         search.setTextColor(PH);
@@ -517,7 +547,7 @@ public class HomeActivity extends Activity {
             if (pos == selected) launch(shown.get(pos));
             else { selected = pos; adapter.notifyDataSetChanged(); showDetail(); }
         });
-        list.setOnItemLongClickListener((p, view, pos, id) -> { toggleFav(shown.get(pos)); return true; });
+        list.setOnItemLongClickListener((p, view, pos, id) -> { root.ignoreGesture(); toggleFav(shown.get(pos)); return true; });
 
         detail = new LinearLayout(this);
         detail.setOrientation(LinearLayout.VERTICAL);
@@ -648,9 +678,34 @@ public class HomeActivity extends Activity {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
             startActivity(i);
             mode.setText("LAUNCHING " + a.label.toUpperCase(Locale.US) + "...");
+            hideKeyboard();
+            // Empty the search bar once the app covers this screen, not now: the list would change
+            // under his finger and a second tap could open a different app. The timer is for
+            // split screen and pop-up windows, where this screen stays visible.
+            clearPending = true;
+            ui.removeCallbacks(clearLater);
+            ui.postDelayed(clearLater, 1500);
         } catch (Exception e) {
             fail("COULD NOT LAUNCH " + a.label.toUpperCase(Locale.US));
         }
+    }
+
+    boolean clearPending = false;
+    final Runnable clearLater = this::clearSearch;
+
+    void clearSearch() {
+        clearPending = false;
+        ui.removeCallbacks(clearLater);
+        if (search == null || search.length() == 0) return;
+        search.setText(""); // the text watcher brings the full list back
+        list.setSelection(0);
+    }
+
+    void hideKeyboard() {
+        if (search == null || !search.isFocused()) return;
+        InputMethodManager im = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(search.getWindowToken(), 0);
+        search.clearFocus();
     }
 
     void loadAppsAsync() {
