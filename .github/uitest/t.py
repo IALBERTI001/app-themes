@@ -113,6 +113,11 @@ def tablet():
     left(); total=found(); typ('sett'); shot('tablet_search')
     tapn(find('Settings',sw_=True)); time.sleep(2.5); check('tablet: opens Settings',fg(),'com.android.settings'); home(); left(); check('tablet: search empty',(ftext(),found()),('',total)); shot('tablet_apps')
     sh('wm size 800x1280'); time.sleep(6); home(); time.sleep(3); size(); print('tablet port',W,H); tabs_seq('tablet portrait')
+def look():
+    left(); typ('sett'); shot('1_search')
+    tapn(find('Settings',sw_=True)); time.sleep(2.5); home(); left(); check('search empty',ftext(),''); shot('2_after')
+    home(); y=H//2; sh(f'input motionevent DOWN {W*3//4} {y}; input motionevent MOVE {W*6//10} {y}; input motionevent MOVE {W*4//10} {y}'); shot('3_mid'); sh(f'input motionevent UP {W*4//10} {y}'); time.sleep(1)
+    sh('cmd window user-rotation lock 1'); time.sleep(4); size(); print('land',W,H); check('really landscape',W>H,True); tabs_seq('phone landscape'); left(); shot('4_land')
 def crash():
     c=sh('logcat -d -b crash'); check('no crash',PK in c,False)
     if PK in c: print(c[-3000:])

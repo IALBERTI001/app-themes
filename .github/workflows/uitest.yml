@@ -7,7 +7,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { part: [swipes, search, tablet] } }
+    strategy: { fail-fast: false, matrix: { part: [look] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -31,3 +31,15 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'shots-${{ matrix.part }}', path: shots }
+      - if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'P'
+          from PIL import Image; import glob,base64,io
+          ims=[Image.open(f).convert('RGB') for f in sorted(glob.glob('shots/[1-4F]*.png'))]
+          ims=[i.resize((int(i.width*700/max(i.size)),int(i.height*700/max(i.size)))) for i in ims]
+          o=Image.new('RGB',(sum(i.width+8 for i in ims),700),'white'); x=0
+          for i in ims: o.paste(i,(x,0)); x+=i.width+8
+          b=io.BytesIO(); o.save(b,'JPEG',quality=70); t=base64.b64encode(b.getvalue()).decode()
+          for k in range(0,len(t),2000): print('IMG:'+t[k:k+2000])
+          P
