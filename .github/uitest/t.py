@@ -33,7 +33,7 @@ def check(name,got,want):
     global n; n+=1
     ok = want(got) if callable(want) else got==want
     print(('PASS ' if ok else 'FAIL ')+name+('' if ok else f'  got={got!r}'),flush=True)
-    if not ok: bad.append(name); shot('FAIL_'+re.sub(r'\W+','_',name)[:50])
+    if not ok: bad.append(name); print('WHY now',sh('date +%T').strip(),'creates',creates(),'tab',tab(),'fg',fg(),flush=True); shot('FAIL_'+re.sub(r'\W+','_',name)[:50])
 W=H=0
 def size():
     global W,H
@@ -61,6 +61,14 @@ def tabs_seq(tag):
     for w in ['GAMES','APPS','HOME','HOME']: right(); check(tag+' swipe right -> '+w,tab(),w)
 def diag():
     print('DIAG now',sh('date +%T').strip()); print('\n'.join('DIAG '+l[:170] for l in sh('logcat -d -b events').splitlines() if re.search(r'wm_(on_create|on_destroy|relaunch|on_resume|on_top_resumed_gained)|configuration_changed|wallpaper',l))[-6000:],flush=True)
+def creates(): return re.findall(r'(\d\d:\d\d:\d\d)\.\d+ .*wm_on_create_called: \[\d+,com.drakkar.termhome.HomeActivity',sh('logcat -d -b events'))
+def settle():
+    # Android restarts the screen when a wallpaper change alters the system colors. Wait until that is over.
+    last=creates(); t=time.time(); t0=t
+    while time.time()-t<10 and time.time()-t0<70:
+        time.sleep(2); c=creates()
+        if c!=last: last=c; t=time.time()
+    print('SETTLED creates',last,flush=True)
 def cold():
     # touch at once after the first start, and log what Android does to the screen
     for i in range(12):
@@ -75,7 +83,7 @@ def setup():
     sh('cmd overlay enable com.android.internal.systemui.navbar.gestural'); time.sleep(4)
     sh('settings put system accelerometer_rotation 0; settings put secure show_ime_with_hard_keyboard 1; logcat -c')
     home(); time.sleep(8); size(); print('size',W,H,'home',fg()); shot('phone_home')
-    diag()
+    settle()
 def swipes():
     tabs_seq('phone')
     # scrolling and taps in APPS
@@ -119,10 +127,10 @@ def search():
     tapn(find('Settings')); time.sleep(2.5); check('pinned tile opens Settings',fg(),'com.android.settings'); home(); left(); check('search empty after pinned launch',(ftext(),found()),('',total))
 def tablet():
     # tablet
-    sh('settings put system user_rotation 0; wm size 1280x800; wm density 160'); time.sleep(6); home(); time.sleep(3); size(); print('tablet',W,H); shot('tablet_home'); tabs_seq('tablet landscape')
+    sh('settings put system user_rotation 0; wm size 1280x800; wm density 160'); time.sleep(6); home(); settle(); size(); print('tablet',W,H); shot('tablet_home'); tabs_seq('tablet landscape')
     left(); total=found(); typ('sett'); shot('tablet_search')
     tapn(find('Settings',sw_=True)); time.sleep(2.5); check('tablet: opens Settings',fg(),'com.android.settings'); home(); left(); check('tablet: search empty',(ftext(),found()),('',total)); shot('tablet_apps')
-    sh('wm size 800x1280'); time.sleep(6); home(); time.sleep(3); size(); print('tablet port',W,H); tabs_seq('tablet portrait')
+    sh('wm size 800x1280'); time.sleep(6); home(); settle(); size(); print('tablet port',W,H); tabs_seq('tablet portrait')
 def look():
     left(); check('first swipe after start',tab(),'APPS'); home()
     # whole swipe squeezed into almost no time, like a phone that stutters
@@ -132,7 +140,7 @@ def look():
     left(); typ('sett'); shot('1_search')
     tapn(find('Settings',sw_=True)); time.sleep(2.5); home(); left(); check('search empty',ftext(),''); shot('2_after')
     home(); y=H//2; sh(f'input motionevent DOWN {W*3//4} {y}; input motionevent MOVE {W*6//10} {y}; input motionevent MOVE {W*4//10} {y}'); shot('3_mid'); sh(f'input motionevent UP {W*4//10} {y}'); time.sleep(1)
-    sh('cmd window user-rotation lock 1'); time.sleep(4); size(); print('land',W,H); check('really landscape',W>H,True); tabs_seq('phone landscape'); left(); shot('4_land')
+    sh('cmd window user-rotation lock 1'); time.sleep(4); settle(); size(); print('land',W,H); check('really landscape',W>H,True); tabs_seq('phone landscape'); left(); shot('4_land')
 def crash():
     c=sh('logcat -d -b crash'); check('no crash',PK in c,False)
     if PK in c: print(c[-3000:])
