@@ -59,13 +59,14 @@ def tabs_seq(tag):
     home(); check(tag+' start HOME',tab(),'HOME')
     for w in ['APPS','GAMES','SYS','SYS']: left(); check(tag+' swipe left -> '+w,tab(),w)
     for w in ['GAMES','APPS','HOME','HOME']: right(); check(tag+' swipe right -> '+w,tab(),w)
-def main():
+def setup():
     print(S.run(['adb','install','old.apk'],capture_output=True,text=True).stdout)
     r=S.run(['adb','install','-r','new.apk'],capture_output=True,text=True); check('new build installs over build 13',(r.stdout+r.stderr),lambda s:'Success' in s)
     sh(f'cmd package set-home-activity {PK}/.HomeActivity')
     sh('cmd overlay enable com.android.internal.systemui.navbar.gestural'); time.sleep(4)
     sh('settings put system accelerometer_rotation 0; settings put secure show_ime_with_hard_keyboard 1; logcat -c')
     home(); time.sleep(8); size(); print('size',W,H,'home',fg()); shot('phone_home')
+def swipes():
     tabs_seq('phone')
     # scrolling and taps in APPS
     left(); total=found(); print('apps',total)
@@ -76,6 +77,12 @@ def main():
     # edges with gesture navigation
     go('GAMES'); sh(f'input swipe 3 {H//2} {W*2//3} {H//2} 200'); time.sleep(1); check('left edge swipe GAMES -> APPS (not back)',tab(),'APPS')
     sh(f'input swipe {W-3} {H//2} {W//3} {H//2} 200'); time.sleep(1); check('right edge swipe APPS -> GAMES (not back)',tab(),'GAMES')
+    # mid-drag picture
+    home(); y=H//2; sh(f'input motionevent DOWN {W*3//4} {y}; input motionevent MOVE {W*6//10} {y}; input motionevent MOVE {W*4//10} {y}'); shot('phone_mid_swipe'); sh(f'input motionevent UP {W*4//10} {y}'); time.sleep(1); check('drag and release past the middle',tab(),'APPS')
+    # rotate phone
+    sh('settings put system user_rotation 1'); time.sleep(3); size(); print('land',W,H); check('tab kept after rotate',tab(),'APPS'); tabs_seq('phone landscape')
+def search():
+    left(); total=found()
     # search + launch: tap on result
     go('APPS'); typ('sett'); shot('phone_search'); k=found(); check('search filters',k,lambda v:0<v<total); check('keyboard open',kb(),True)
     f=field()[1]; sh(f'input swipe {f[2]-60} {(f[1]+f[3])//2} {f[0]+60} {(f[1]+f[3])//2} 200'); time.sleep(1); check('drag on typed text stays',(tab(),ftext()),('APPS','sett'))
@@ -100,17 +107,16 @@ def main():
     t=find('Settings')[1]; sh(f'input swipe {(t[0]+t[2])//2} {t[1]-30} {(t[0]+t[2])//2+600} {t[1]-30} 200'); time.sleep(1); check('swipe right from a tile on HOME: no launch',tab(),'HOME')
     left(((t[1]+t[3])/2)/H); check('swipe left over tiles',tab(),'APPS'); check('typed text kept without a launch',ftext(),'sett'); right(.3)
     tapn(find('Settings')); time.sleep(2.5); check('pinned tile opens Settings',fg(),'com.android.settings'); home(); left(); check('search empty after pinned launch',(ftext(),found()),('',total))
-    # mid-drag picture
-    home(); y=H//2; sh(f'input motionevent DOWN {W*3//4} {y}; input motionevent MOVE {W*6//10} {y}; input motionevent MOVE {W*4//10} {y}'); shot('phone_mid_swipe'); sh(f'input motionevent UP {W*4//10} {y}'); time.sleep(1); check('drag and release past the middle',tab(),'APPS')
-    # rotate phone
-    sh('settings put system user_rotation 1'); time.sleep(3); size(); print('land',W,H); check('tab kept after rotate',tab(),'APPS'); tabs_seq('phone landscape')
+def tablet():
     # tablet
     sh('settings put system user_rotation 0; wm size 1280x800; wm density 160'); time.sleep(6); home(); time.sleep(3); size(); print('tablet',W,H); shot('tablet_home'); tabs_seq('tablet landscape')
     left(); total=found(); typ('sett'); shot('tablet_search')
     tapn(find('Settings',sw_=True)); time.sleep(2.5); check('tablet: opens Settings',fg(),'com.android.settings'); home(); left(); check('tablet: search empty',(ftext(),found()),('',total)); shot('tablet_apps')
     sh('wm size 800x1280'); time.sleep(6); home(); time.sleep(3); size(); print('tablet port',W,H); tabs_seq('tablet portrait')
+def crash():
     c=sh('logcat -d -b crash'); check('no crash',PK in c,False)
     if PK in c: print(c[-3000:])
-try: main()
+try:
+    setup(); globals()[sys.argv[1]](); crash()
 except Exception: traceback.print_exc(); shot('EXC'); bad.append('script error'); print([a[:2] for a in nodes()][:40])
 print(f'RESULT {n-len(bad)}/{n} bad={bad}'); sys.exit(1 if bad else 0)
