@@ -109,10 +109,10 @@ class SwipeRoot extends LinearLayout {
                 if (detect(e)) drag(e);
                 break;
             case MotionEvent.ACTION_POINTER_UP:
-                if (dragging && e.getPointerId(e.getActionIndex()) == pointer) release();
+                if (dragging && e.getPointerId(e.getActionIndex()) == pointer) release(e);
                 break;
             case MotionEvent.ACTION_UP:
-                if (dragging) release();
+                if (dragging) release(e);
                 break;
             case MotionEvent.ACTION_CANCEL:
                 if (dragging) settle(0);
@@ -129,7 +129,11 @@ class SwipeRoot extends LinearLayout {
         pager.page().setTranslationX(open ? dragX : dragX / 4f); // first / last tab: pulls back
     }
 
-    void release() {
+    void release(MotionEvent e) {
+        // On a slow frame a whole swipe can arrive as one move plus the lift. That one move is
+        // used up by taking the touch over, so measure again at the lift.
+        int i = e.findPointerIndex(pointer);
+        if (i >= 0) dragX = e.getX(i) - downX;
         float speed = 0;
         if (vt != null) { vt.computeCurrentVelocity(1000); speed = vt.getXVelocity(pointer); }
         int dir = dragX < 0 ? 1 : -1;
