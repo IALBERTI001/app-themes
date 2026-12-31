@@ -243,6 +243,19 @@ public final class DocParser {
         return out;
     }
 
+    // ------------------------------------------------------------------ what the voice says
+    // A terminal prompt at the start of a line: "> HELLO", ">_ hello", ">>> print(x)".
+    static final Pattern PROMPT_START = Pattern.compile("^\\s*(?:>_|>+)(?:\\s+|$)");
+    // A second prompt on the same line. It follows the end of a sentence or a clause, so a real
+    // comparison such as "charge > 0" or "len(x) > 3" is left alone and is still read out.
+    static final Pattern PROMPT_MID = Pattern.compile("(?<=[.!?\u2026,;:\u2014\"\u201d\u2019*])\\s+(?:>_|>+)\\s+");
+
+    /** The text to speak: the paragraph without its terminal prompt signs. The screen still shows them. */
+    public static String spoken(String t) {
+        if (t.indexOf('>') < 0) return t;
+        return PROMPT_MID.matcher(PROMPT_START.matcher(t).replaceFirst("")).replaceAll(" ").trim();
+    }
+
     // ------------------------------------------------------------------ speech chunks
     /** Splits a paragraph into pieces of at most ~max characters, at sentence ends when it can. */
     public static List<String> chunks(String t, int max) {

@@ -310,8 +310,14 @@ public class SpeechService extends Service implements TextToSpeech.OnInitListene
     }
 
     void enqueue(int p, int fromChunk, boolean flush) {
-        List<String> cs = DocParser.chunks(book.paras[p], CHUNK);
-        if (cs.isEmpty()) cs.add(book.paras[p]);
+        String say = DocParser.spoken(book.paras[p]);
+        if (say.isEmpty()) {
+            // Only a prompt sign on this line: a short pause, then the next paragraph.
+            tts.playSilentUtterance(250, flush ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, gen + ":" + p + ":0:1");
+            return;
+        }
+        List<String> cs = DocParser.chunks(say, CHUNK);
+        if (cs.isEmpty()) cs.add(say);
         if (fromChunk >= cs.size()) fromChunk = 0;
         for (int c = fromChunk; c < cs.size(); c++) {
             String id = gen + ":" + p + ":" + c + ":" + (c == cs.size() - 1 ? 1 : 0);
